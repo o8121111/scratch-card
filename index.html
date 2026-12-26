@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="刮刮樂">
+<meta name="theme-color" content="#e07820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>刮刮樂模擬器</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+    background:#e9ebee;color:#222;
+    -webkit-user-select:none;user-select:none;
+  }
+  .wrap{max-width:1260px;margin:0 auto;padding:14px}
+
+  /* ===== 共用按鈕 ===== */
+  button{
+    font-family:inherit;font-size:15px;font-weight:700;
+    padding:8px 14px;border-radius:8px;border:1px solid #c9ccd1;
+    background:#fff;color:#333;cursor:pointer;line-height:1.2;
+  }
+  button:hover{background:#f4f5f7}
+  button.primary{background:#e07820;border-color:#c96a17;color:#fff}
+  button.primary:hover{background:#c96a17}
+  button.armed{background:#d21f1f;border-color:#a81616;color:#fff;animation:blink .6s infinite alternate}
+  @keyframes blink{from{opacity:1}to{opacity:.65}}
+  button.on{background:#2b3fd0;border-color:#1f2fa5;color:#fff}
+
+  .appbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .appbar h1{font-size:22px;margin:0 10px 0 0}
+  .status{font-weight:700;color:#444;background:#fff;border:1px solid #d8dadf;border-radius:8px;padding:8px 12px}
+  .spacer{flex:1}
+
+  /* ===== 設定面板 ===== */
+  #setupPanel .hint{color:#666;margin:4px 0 14px}
+  #pickerGrid{
+    display:grid;grid-template-columns:repeat(10,1fr);gap:6px;
+    max-width:760px;margin-bottom:14px;
+  }
+  #pickerGrid button.pick{
+    aspect-ratio:1.35/1;padding:0;font-size:clamp(13px,2vw,18px);font-weight:900;
+    border:2px solid #d8dadf;border-radius:10px;background:#fff;
+  }
+  #pickerGrid button.pick.sel{background:#d21f1f;border-color:#a81616;color:#fff}
+  .setupCtrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .setupCtrl input[type=number]{
+    width:64px;font-size:15px;font-weight:700;padding:7px;border:1px solid #c9ccd1;border-radius:8px;text-align:center;
+  }
+  .setupCtrl small{color:#999;font-weight:400}
+  .setupCtrl .strong{font-weight:900;color:#e07820}
+  button.preset{padding:6px 10px;font-size:14px}
+  .setupCtrl input[type=text]{width:120px;font-size:15px;font-weight:700;padding:7px;border:1px solid #c9ccd1;border-radius:8px}
+  #moneyBar{color:#e07820}
+  #promoBar{color:#555}
+  #promoBar.free{background:#e6f9ed;border-color:#37b24d;color:#1c7c3d}
+  .chips .chip{cursor:pointer}
+  .chips .chip:hover{background:#a81616}
+  .ownerTools{display:contents}
+
+  /* 模式切換 */
+  .modeBar{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin-bottom:10px;position:sticky;top:0;z-index:20;
+    background:#e9ebee;padding:6px 0;
+  }
+  .modeBar .modeHint{color:#666;font-size:13px;font-weight:700}
+  body.player-mode .adminOnly{display:none !important}
+
+  /* 獎項設定列 */
+  #prizeRow,#lastPrizeRow,#calcPanel{margin-top:12px}
+  #prizeEditor{display:flex;flex-direction:column;gap:6px;width:100%}
+  #prizeEditor .pe,#lastPrizeRow .pe{
+    display:grid;grid-template-columns:72px minmax(120px,1.4fr) 92px 92px;
+    gap:6px;align-items:center;background:#fff;
+    border:1px solid #d8dadf;border-radius:8px;padding:6px 8px;font-weight:700
+  }
+  #prizeEditor .pe b,#lastPrizeRow .pe b{color:#d21f1f}
+  #prizeEditor input,#lastPrizeRow input[type=text],#lastPrizeRow input[type=number],
+  #calcPanel input[type=number]{
+    width:100%;padding:6px;border:1px solid #c9ccd1;border-radius:6px;font-size:14px;font-weight:700
+  }
+  #prizeEditor input[type=number],#lastPrizeRow input[type=number]{text-align:center}
+  .peHead{display:grid;grid-template-columns:72px minmax(120px,1.4fr) 92px 92px;gap:6px;
+    color:#888;font-size:12px;font-weight:700;padding:0 8px}
+  #lastPrizeRow{background:#fff8ee;border:1px solid #f0d2a8;border-radius:12px;padding:10px}
+  #lastPrizeRow .lpTitle{font-weight:900;color:#a35b00;margin-bottom:8px}
+  #waitPanel{
+    background:#fff;border:2px solid #111;border-radius:12px;padding:28px 18px;text-align:center
+  }
+  #waitPanel h2{margin:0 0 8px}
+  #waitPanel p{color:#666;margin:0}
+
+  /* 期望值計算 */
+  #calcPanel{
+    background:#fff;border:1px solid #d8dadf;border-radius:12px;padding:12px 14px 14px
+  }
+  #calcPanel h2{margin:0 0 6px;font-size:18px}
+  #calcPanel .calcHint{color:#666;font-size:13px;margin:0 0 10px;line-height:1.5}
+  .calcGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;margin-bottom:10px}
+  .stat{background:#f7f8fa;border-radius:10px;padding:8px 10px}
+  .stat span{display:block;color:#666;font-size:12px;font-weight:700}
+  .stat b{display:block;font-size:20px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat.good b{color:#1c7c3d}
+  .stat.bad b{color:#d21f1f}
+  .stat.warn b{color:#c96a17}
+  .soldoutBox{
+    background:#fff8ee;border:1px solid #f0d2a8;border-radius:10px;padding:10px 12px;margin-bottom:10px
+  }
+  .soldoutBox h3{margin:0 0 6px;font-size:15px;color:#a35b00}
+  .soldoutBox p{margin:0;line-height:1.55;font-weight:700}
+  table.ev{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+  table.ev th,table.ev td{border-bottom:1px solid #eee;padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums}
+  table.ev th:first-child,table.ev td:first-child{text-align:left}
+  table.ev th{color:#666;font-size:12px}
+  .suggestRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .suggestRow label{font-weight:700}
+  .suggestOut{font-weight:900;color:#e07820}
+  #calcWarn{color:#a30f0f;font-weight:700;margin:8px 0 0}
+  @media (max-width:700px){
+    .wrap{padding:10px}
+    #pickerGrid{grid-template-columns:repeat(5,1fr);max-width:none}
+    #prizeEditor .pe,#lastPrizeRow .pe,.peHead{grid-template-columns:52px 1fr 74px 74px}
+    table.ev,table.ev tbody,table.ev tr,table.ev td{display:block;width:100%}
+    table.ev thead{display:none}
+    table.ev tr{border:1px solid #eee;border-radius:10px;margin:0 0 8px;padding:6px 8px;background:#fafbfc}
+    table.ev td{display:flex;justify-content:space-between;gap:10px;border:none;text-align:right;padding:4px 0}
+    table.ev td::before{content:attr(data-label);color:#888;font-weight:700;text-align:left}
+    table.ev td:first-child{font-weight:900;color:#333}
+    .appbar h1{font-size:18px}
+  }
+
+  /* 卡面上的獎項看板 */
+  #prizeBoard{
+    display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;
+    margin:2px 0 8px;font-weight:900;color:#d21f1f;font-size:clamp(13px,1.8vw,18px);
+  }
+  #prizeBoard .pz{background:#fff3f3;border:2px solid #d21f1f;border-radius:8px;padding:2px 10px}
+  #prizeBoard .pz b{color:#a30f0f}
+  #prizeBoard .pz.last{background:#fff6e0;border-color:#e07820;color:#a35b00}
+  #prizeBoard .pz.last b{color:#a35b00}
+
+  /* 台主鎖 */
+  #pinPop{
+    position:fixed;top:70px;left:50%;transform:translateX(-50%);
+    background:#fff;border:2px solid #2b3fd0;border-radius:12px;
+    padding:14px 16px;z-index:72;box-shadow:0 10px 30px rgba(0,0,0,.25);
+    display:flex;gap:8px;align-items:center;
+  }
+  #pinPop input{width:110px;font-size:18px;font-weight:900;text-align:center;
+    padding:8px;border:1px solid #c9ccd1;border-radius:8px;letter-spacing:4px}
+  #pinPop.bad{animation:shake .4s}
+  @keyframes shake{
+    0%,100%{transform:translateX(-50%)}
+    25%{transform:translateX(calc(-50% - 10px))}
+    75%{transform:translateX(calc(-50% + 10px))}
+  }
+
+  /* 通用彈窗 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;
+    display:flex;align-items:center;justify-content:center;padding:16px}
+  .modalCard{background:#fff;border-radius:14px;max-width:640px;width:100%;
+    max-height:82vh;display:flex;flex-direction:column;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);padding:16px}
+  .modalCard h2{margin:0 0 10px;font-size:20px}
+  .modalBody{overflow:auto;flex:1}
+  .modalFoot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+
+  /* 刮開紀錄 */
+  .logRow{padding:6px 8px;border-bottom:1px solid #eee;font-size:14px;line-height:1.5}
+  .logRow.evt{color:#666;background:#f7f8fa;font-weight:700}
+  .logRow .lt{color:#999;margin-right:8px;font-variant-numeric:tabular-nums}
+  .logRow .win{color:#d21f1f;font-weight:900}
+
+  /* 中獎憑證 */
+  .ticket{border:3px dashed #d21f1f;border-radius:12px;padding:18px;text-align:center;
+    background:linear-gradient(160deg,#fffdf5,#fff6e5)}
+  .ticket h3{margin:0 0 4px;font-size:22px;color:#a30f0f;letter-spacing:4px}
+  .ticket .tnum{font-size:56px;font-weight:900;color:#d21f1f;line-height:1.2}
+  .ticket .tprize{font-size:26px;font-weight:900;color:#7a4a00;margin:4px 0 10px}
+  .ticket .tmeta{color:#555;font-size:14px;line-height:1.8}
+  .ticket .tnote{margin-top:10px;color:#a30f0f;font-weight:700;font-size:13px}
+
+  /* 中獎橫幅獎品列 */
+  .winPrize{margin-top:8px;font-size:clamp(20px,4vw,34px);font-weight:900;color:#fff}
+  .winPrize small{display:block;font-size:.55em;color:#ffd54a;letter-spacing:4px}
+  #pickInfo{font-weight:900;color:#d21f1f;margin-left:4px}
+
+  /* ===== 刮刮卡本體 ===== */
+  .card{
+    background:#fff;border:2px solid #111;border-radius:4px;
+    padding:12px 14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.12);
+  }
+  .rules{display:flex;gap:10px 24px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:8px}
+  .rules ul{margin:0;padding:0;list-style:none}
+  .rules li{color:#2b3fd0;font-weight:700;font-size:clamp(11px,1.5vw,15px);line-height:1.55}
+  .rules li::before{content:"• ";color:#d21f1f}
+  .rules li small{color:#8ab4d8;font-weight:400}
+  .rules .side{display:flex;flex-direction:column;justify-content:space-between}
+  .green{color:#18a94b;font-weight:700;font-size:clamp(11px,1.5vw,15px);line-height:1.55;margin:0}
+  .green::before{content:"• ";color:#d21f1f}
+  .orangeTitle{
+    color:#e07820;font-weight:900;font-size:clamp(20px,3.2vw,34px);
+    letter-spacing:2px;margin:2px 0 0;text-align:right;
+  }
+  .blank{
+    display:inline-block;min-width:1.3em;text-align:center;
+    border-bottom:3px solid #e07820;outline:none;padding:0 2px;
+  }
+  .blank:focus{background:#fff6ec}
+
+  #cardGrid{
+    display:grid;grid-template-columns:repeat(10,1fr);
+    border:1px solid #e8b93f;background:#fff;
+  }
+  .cell{
+    position:relative;aspect-ratio:1.25/1;
+    border:1px solid #eec95a;background:#fff;overflow:hidden;
+  }
+  .cell .num{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:clamp(11px, calc(26vw / var(--cols, 10)), 30px);color:#111;
+  }
+  .cell canvas{
+    position:absolute;inset:0;width:100%;height:100%;
+    cursor:crosshair;touch-action:none;transition:opacity .35s;
+  }
+  .cell.win{background:#fff3cd}
+  .cell.win .num{color:#d21f1f;animation:winPulse 1s ease-in-out 3}
+  @keyframes winPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+  /* 台主檢視：顯示中獎號碼所在位置 */
+  #gamePanel.peek .cell.haswin:not(.open)::after{
+    content:"";position:absolute;inset:2px;border:3px dashed #d21f1f;border-radius:6px;pointer-events:none;
+  }
+  #ownerWinners{font-weight:900;color:#d21f1f}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .chips .chip{
+    background:#d21f1f;color:#fff;font-weight:900;border-radius:999px;
+    padding:3px 11px;font-size:14px;
+  }
+
+  /* ===== 提示訊息 ===== */
+  #toast{
+    position:fixed;top:16px;left:50%;transform:translate(-50%,-90px);
+    background:#d21f1f;color:#fff;font-weight:900;font-size:18px;
+    padding:12px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3);
+    transition:transform .3s ease;z-index:60;pointer-events:none;max-width:92vw;text-align:center;
+  }
+  #toast.show{transform:translate(-50%,0)}
+
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+
+  /* ===== 金額浮出動畫 ===== */
+  .moneyFloat{
+    position:fixed;z-index:58;transform:translate(-50%,0);
+    font-weight:900;color:#e07820;font-size:20px;pointer-events:none;
+    text-shadow:0 1px 0 #fff,0 0 8px #fff;
+    animation:floatUp 1.1s ease-out forwards;
+  }
+  @keyframes floatUp{
+    from{transform:translate(-50%,0);opacity:1}
+    to{transform:translate(-50%,-48px);opacity:0}
+  }
+
+  /* ===== 中獎金色閃光 ===== */
+  #flash{
+    position:fixed;inset:0;pointer-events:none;z-index:52;opacity:0;
+    background:radial-gradient(circle at 50% 42%, rgba(255,215,80,.65), rgba(255,215,80,0) 70%);
+  }
+  #flash.go{animation:flashGo .7s ease-out}
+  @keyframes flashGo{0%{opacity:0}22%{opacity:1}100%{opacity:0}}
+
+  /* ===== 中獎大橫幅 ===== */
+  #winOverlay{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;z-index:55;overflow:hidden;
+  }
+  #winOverlay .rays{
+    position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;
+    transform:translate(-50%,-50%);
+    background:repeating-conic-gradient(rgba(255,200,40,.3) 0deg 12deg, rgba(255,200,40,0) 12deg 24deg);
+    -webkit-mask-image:radial-gradient(circle, #000 0%, transparent 58%);
+    mask-image:radial-gradient(circle, #000 0%, transparent 58%);
+    animation:raySpin 6s linear infinite;
+  }
+  @keyframes raySpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  #winOverlay .winCard{
+    position:relative;text-align:center;padding:26px 54px;border-radius:24px;
+    background:linear-gradient(160deg,#d21f1f,#a30f0f);
+    border:4px solid #ffd54a;
+    box-shadow:0 0 60px rgba(255,190,40,.9), 0 12px 40px rgba(0,0,0,.35);
+  }
+  .winTitle{
+    font-size:clamp(24px,5vw,44px);font-weight:900;color:#ffd54a;
+    letter-spacing:6px;text-shadow:0 2px 0 #7a0808;
+  }
+  .winNum{
+    font-size:clamp(48px,10vw,96px);font-weight:900;color:#fff;line-height:1.15;
+    text-shadow:0 0 24px rgba(255,220,90,.95);
+  }
+  .winFree{
+    margin-top:10px;display:inline-block;background:#ffd54a;color:#a30f0f;
+    font-weight:900;font-size:clamp(15px,2.6vw,24px);
+    padding:6px 18px;border-radius:999px;
+  }
+  #winOverlay.in .winCard{animation:popIn .55s cubic-bezier(.2,1.6,.35,1) both}
+  @keyframes popIn{
+    from{transform:scale(.15) rotate(-8deg);opacity:0}
+    to{transform:scale(1) rotate(0);opacity:1}
+  }
+  #winOverlay.out{transition:opacity .45s;opacity:0}
+
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="modeBar">
+    <button id="roleAdminBtn" type="button" class="on">🛠️ 管理員</button>
+    <button id="rolePlayerBtn" type="button">🎮 遊玩者</button>
+    <span class="modeHint" id="modeHint">管理員可設定獎品、成本與期望值</span>
+  </div>
+
+  <!-- ============ 台主設定 ============ -->
+  <section id="setupPanel">
+    <div class="appbar"><h1>🎰 刮刮樂模擬器</h1><span class="status">管理員設定</span></div>
+    <p class="hint">先設定版面大小，再點選號碼作為<b>中獎號碼</b>（可複選）。開始遊戲後，號碼會隨機打亂分配到每一格，刮中指定號碼才算中獎。每個獎可填成本與市價，並可加最後賞，用來估算整盤售完的利潤。</p>
+    <div class="setupCtrl">
+      <span>🔢 版面：</span>
+      <label>欄 <input id="colsInput" type="number" min="2" max="20" value="10"></label>
+      ×
+      <label>列 <input id="rowsInput" type="number" min="1" max="20" value="8"></label>
+      <span class="strong" id="sizeInfo">＝ 80 刮</span>
+      <span>快速：</span>
+      <button type="button" class="preset" data-c="6" data-r="5">30刮</button>
+      <button type="button" class="preset" data-c="10" data-r="5">50刮</button>
+      <button type="button" class="preset" data-c="10" data-r="8">80刮</button>
+      <button type="button" class="preset" data-c="10" data-r="10">100刮</button>
+    </div>
+    <div id="pickerGrid"></div>
+    <div class="setupCtrl">
+      <label>🎲 隨機選 <input id="randCount" type="number" min="1" max="400" value="3"> 個</label>
+      <button id="randPick" type="button">隨機選號</button>
+      <button id="clearPick" type="button">清空</button>
+      <span id="pickInfo">已選 0 個</span>
+      <span class="spacer"></span>
+      <button id="startBtn" type="button" class="primary">🎮 開始遊戲</button>
+    </div>
+    <div class="setupCtrl">
+      <label>💰 每刮金額 <input id="priceInput" type="number" min="0" step="1" value="10"> 元</label>
+      <small>（0 = 不顯示金額）</small>
+      <label>🏷️ 前 <input id="discXInput" type="number" min="0" value="0"> 刮特價 <input id="discPriceInput" type="number" min="0" value="0"> 元</label>
+      <small>（刮數 0 = 無特價）</small>
+      <label>🎁 <input id="freeXInput" type="number" min="0" value="0"> 抽內中獎免費</label>
+      <small>（0 = 無此活動）</small>
+      <label>🔒 台主密碼 <input id="pinInput" type="text" inputmode="numeric" maxlength="8" placeholder="留白不鎖"></label>
+      <small>（設定後切換管理員、遊戲中台主按鈕都需輸入密碼）</small>
+    </div>
+    <div id="prizeRow" hidden>
+      <div class="setupCtrl"><span>🏆 獎項設定：名稱、成本價、市價</span></div>
+      <div class="peHead"><span>號碼</span><span>獎品名稱</span><span>成本</span><span>市價</span></div>
+      <div id="prizeEditor"></div>
+    </div>
+    <div id="lastPrizeRow">
+      <div class="lpTitle">🏁 最後賞：吸引把整盤刮完，方便用「一定售完」估算利潤</div>
+      <label class="setupCtrl"><input id="lastPrizeOn" type="checkbox"> 啟用最後賞（刮開最後一格的人獲得）</label>
+      <div class="pe" style="margin-top:8px">
+        <b>最後賞</b>
+        <input id="lastPrizeName" type="text" placeholder="例如：藍牙耳機">
+        <input id="lastPrizeCost" type="number" min="0" step="1" placeholder="成本" value="0">
+        <input id="lastPrizeValue" type="number" min="0" step="1" placeholder="市價" value="0">
+      </div>
+    </div>
+    <div id="calcPanel">
+      <h2>📊 期望值與訂價</h2>
+      <p class="calcHint">玩家向用市價估算拿回多少；台主向用成本估算利潤。最後賞會計入「整盤售完」情境。前段特價與「抽內中獎免費」會納入期望花費。</p>
+      <div class="calcGrid" id="calcStats"></div>
+      <div class="soldoutBox" id="soldoutBox"></div>
+      <div class="setupCtrl">
+        <label>自訂先刮 <input id="customScratchInput" type="number" min="1" max="400" value="10"> 下就停</label>
+      </div>
+      <table class="ev" id="evTable"></table>
+      <div class="suggestRow">
+        <label><input type="radio" name="targetMode" value="margin" checked> 目標利潤率</label>
+        <label><input id="targetMarginInput" type="number" min="0" max="95" value="40"> %</label>
+        <label><input type="radio" name="targetMode" value="profit"> 這張想淨賺</label>
+        <label><input id="targetProfitInput" type="number" min="0" value="200"> 元</label>
+        <span class="suggestOut" id="suggestOut">建議每刮 — 元</span>
+        <button id="applyPriceBtn" type="button">套用建議價</button>
+      </div>
+      <p id="calcWarn" hidden></p>
+    </div>
+  </section>
+
+  <section id="waitPanel" hidden>
+    <h2>等待開局</h2>
+    <p>請管理員先完成設定並開始遊戲。切回管理員模式需要台主密碼。</p>
+  </section>
+
+  <!-- ============ 遊戲畫面 ============ -->
+  <section id="gamePanel" hidden>
+    <div class="appbar">
+      <h1>🎰 刮刮樂模擬器</h1>
+      <span class="status" id="progress">已刮開 0/80</span>
+      <span class="status" id="hitCount">已刮中 0/0</span>
+      <span class="status" id="moneyBar" hidden>💰 目前金額 0 元</span>
+      <span class="status" id="promoBar" hidden></span>
+      <span class="status chips" id="wonRow">中獎紀錄：<span id="wonList">—</span></span>
+      <span class="spacer"></span>
+      <span id="ownerWinners"></span>
+      <button id="muteBtn" type="button">🔊</button>
+      <button id="lockBtn" type="button" hidden>🔒 台主</button>
+      <span id="ownerTools" class="ownerTools adminOnly">
+        <button id="peekBtn" type="button">👁️ 顯示中獎位置</button>
+        <button id="recordBtn" type="button">📋 紀錄</button>
+        <button id="reshuffleBtn" type="button">🔄 重新洗牌</button>
+        <button id="revealAllBtn" type="button">🪄 全部刮開</button>
+        <button id="backBtn" type="button">⚙️ 回到設定</button>
+      </span>
+    </div>
+
+    <div class="card">
+      <div class="rules">
+        <ul>
+          <li>請同意再投幣，如不同意可不參加此活動，刮中指定的號碼才有中獎</li>
+          <li>此活動為額外增加活動，非機台內販售商品</li>
+          <li>若未符合活動資格多刮，作弊，即獲獎無效</li>
+          <li>台主擁有規則解釋權，有權變更或提早結束活動 <small>(數字版<span id="ruleCount">80</span>刮)</small></li>
+          <li id="lastPrizeRule" hidden>刮開最後一格可再獲得最後賞，鼓勵把整盤刮完</li>
+        </ul>
+        <div class="side">
+          <p class="green">電眼故障請勿繼續<br>　請聯絡台主</p>
+        </div>
+        <div class="side" style="margin-left:auto">
+          <p class="orangeTitle">夾出 <span id="blankJia" class="blank" contenteditable="true">1</span> 件，贈送 <span id="blankGua" class="blank" contenteditable="true">1</span> 刮</p>
+        </div>
+      </div>
+      <div id="prizeBoard" hidden></div>
+      <div id="cardGrid"></div>
+    </div>
+  </section>
+</div>
+
+<div id="toast"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="winOverlay" hidden>
+  <div class="rays"></div>
+  <div class="winCard">
+    <div class="winTitle" id="winTitle">🎉 恭喜中獎 🎉</div>
+    <div class="winNum" id="winNum">?</div>
+    <div class="winPrize" id="winPrize" hidden></div>
+    <div class="winFree" id="winFree" hidden></div>
+  </div>
+</div>
+
+<div id="pinPop" hidden>
+  🔒 <input id="pinTry" type="password" inputmode="numeric" maxlength="8" placeholder="台主密碼">
+  <button id="pinOk" type="button" class="primary">確認</button>
+  <button id="pinCancel" type="button">取消</button>
+</div>
+
+<div id="recordPanel" class="modal" hidden>
+  <div class="modalCard">
+    <h2>📋 刮開紀錄</h2>
+    <div class="modalBody" id="logList"></div>
+    <div class="modalFoot">
+      <button id="logCopy" type="button">📄 複製紀錄</button>
+      <button id="logClear" type="button">🗑️ 清除紀錄</button>
+      <button id="logClose" type="button" class="primary">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div id="voucherModal" class="modal" hidden>
+  <div class="modalCard" style="max-width:420px">
+    <div class="ticket" id="ticketBody"></div>
+    <div class="modalFoot">
+      <button id="voucherClose" type="button" class="primary">關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const KEY = 'guaguale80.v1';
+const CW = 264, CH = 210;            // 每格塗層 canvas 內部解析度
+const EX = 82, EY = 64;              // 黑點橢圓半徑（內部座標）
+const REVEAL_RATIO = 0.5;            // 刮除比例達 50% 即自動全開
+const $ = s => document.querySelector(s);
+
+let state = {
+  winners: [], order: [], revealed: [],
+  started: false, blanks: { jia: '1', gua: '1' }, muted: false,
+  cols: 10, rows: 8,                 // 版面欄×列
+  price: 10, paid: 0,
+  discX: 0, discPrice: 0,            // 前X刮特價
+  freeX: 0, freeWonAt: 0, waived: 0, // X抽內中獎免費
+  prizes: {},                        // 中獎號碼 → 獎品名稱
+  prizeCosts: {},                    // 中獎號碼 → 成本
+  prizeValues: {},                   // 中獎號碼 → 市價
+  lastPrize: { on: false, name: '', cost: 0, value: 0 },
+  lastPrizeWon: false,
+  role: 'admin',                     // admin | player
+  targetMode: 'margin',
+  targetMargin: 40,
+  targetProfit: 200,
+  customScratches: 10,
+  pin: '',                           // 台主密碼（留白＝不鎖）
+  cardId: '',                        // 本卡編號（憑證用）
+  log: []                            // 刮開紀錄
+};
+const total = () => state.cols * state.rows;
+let unlocked = true;                 // 台主功能是否已解鎖（不存檔，重開一律上鎖）
+let prizeDraft = {};                 // 設定頁的獎品草稿 { n: {name, cost, value} }
+let pinAction = 'unlock';            // unlock | admin
+function pushLog(e){
+  state.log.push(e);
+  if(state.log.length > 600) state.log.splice(0, state.log.length - 600);
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+let revealedSet = new Set();
+
+/* ---------- 存讀檔 ---------- */
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(s && typeof s === 'object') Object.assign(state, s);
+  }catch(e){}
+  if(!state.prizeCosts || typeof state.prizeCosts !== 'object') state.prizeCosts = {};
+  if(!state.prizeValues || typeof state.prizeValues !== 'object') state.prizeValues = {};
+  if(!state.lastPrize || typeof state.lastPrize !== 'object')
+    state.lastPrize = { on: false, name: '', cost: 0, value: 0 };
+  if(state.role !== 'player') state.role = 'admin';
+  if(state.targetMode !== 'profit') state.targetMode = 'margin';
+}
+function shuffle(n){
+  const a = Array.from({length: n}, (_, k) => k + 1);
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- 台主設定 ---------- */
+function moneyNum(v){
+  const n = parseFloat(v);
+  return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+}
+function prizeDraftOf(n){
+  const d = prizeDraft[n];
+  if(d && typeof d === 'object') return d;
+  return { name: typeof d === 'string' ? d : '', cost: 0, value: 0 };
+}
+function showSetup(){
+  $('#gamePanel').hidden = true;
+  $('#waitPanel').hidden = true;
+  $('#setupPanel').hidden = false;
+  $('#colsInput').value = state.cols;
+  $('#rowsInput').value = state.rows;
+  $('#priceInput').value = state.price;
+  $('#discXInput').value = state.discX;
+  $('#discPriceInput').value = state.discPrice;
+  $('#freeXInput').value = state.freeX;
+  $('#pinInput').value = state.pin;
+  $('#lastPrizeOn').checked = !!state.lastPrize.on;
+  $('#lastPrizeName').value = state.lastPrize.name || '';
+  $('#lastPrizeCost').value = state.lastPrize.cost || 0;
+  $('#lastPrizeValue').value = state.lastPrize.value || 0;
+  $('#customScratchInput').value = state.customScratches || 10;
+  $('#targetMarginInput').value = state.targetMargin || 40;
+  $('#targetProfitInput').value = state.targetProfit || 200;
+  document.querySelectorAll('input[name=targetMode]').forEach(r => {
+    r.checked = r.value === state.targetMode;
+  });
+  prizeDraft = {};
+  const keys = new Set([
+    ...state.winners,
+    ...Object.keys(state.prizes || {}).map(Number),
+    ...Object.keys(state.prizeCosts || {}).map(Number),
+    ...Object.keys(state.prizeValues || {}).map(Number)
+  ]);
+  keys.forEach(n => {
+    prizeDraft[n] = {
+      name: state.prizes[n] || '',
+      cost: moneyNum(state.prizeCosts[n]),
+      value: moneyNum(state.prizeValues[n])
+    };
+  });
+  rebuildPicker(new Set(state.winners));
+  renderCalc();
+}
+function clampInt(el, lo, hi){
+  let v = Math.round(parseFloat(el.value));
+  if(!isFinite(v)) v = lo;
+  v = Math.max(lo, Math.min(hi, v));
+  el.value = v;
+  return v;
+}
+function setupTotal(){
+  return clampInt($('#colsInput'), 2, 20) * clampInt($('#rowsInput'), 1, 20);
+}
+/* 依目前版面大小重建選號盤（保留仍在範圍內的已選號碼） */
+function rebuildPicker(selSet){
+  const n = setupTotal();
+  $('#sizeInfo').textContent = `＝ ${n} 刮`;
+  $('#randCount').max = n;
+  const pg = $('#pickerGrid');
+  pg.innerHTML = '';
+  for(let k = 1; k <= n; k++){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pick'; b.textContent = k;
+    if(selSet.has(k)) b.classList.add('sel');
+    b.addEventListener('click', () => { b.classList.toggle('sel'); syncPicked(); });
+    pg.appendChild(b);
+  }
+  syncPicked();
+}
+function pickedNums(){
+  return [...document.querySelectorAll('#pickerGrid .pick.sel')]
+    .map(b => +b.textContent).sort((a, b) => a - b);
+}
+function syncPicked(){
+  $('#pickInfo').textContent = `已選 ${pickedNums().length} 個`;
+  renderPrizeEditor();
+}
+/* 依已選號碼顯示獎品名稱／成本／市價（草稿保留） */
+function renderPrizeEditor(){
+  const sel = pickedNums();
+  $('#prizeRow').hidden = !sel.length;
+  const pe = $('#prizeEditor');
+  pe.innerHTML = '';
+  sel.forEach(n => {
+    const d = prizeDraftOf(n);
+    prizeDraft[n] = d;
+    const w = document.createElement('div');
+    w.className = 'pe';
+    const b = document.createElement('b');
+    b.textContent = n + ' 號';
+    const name = document.createElement('input');
+    name.placeholder = '獎品名稱';
+    name.value = d.name || '';
+    name.addEventListener('input', () => { prizeDraft[n].name = name.value.trim(); renderCalc(); });
+    const cost = document.createElement('input');
+    cost.type = 'number'; cost.min = '0'; cost.step = '1'; cost.placeholder = '成本';
+    cost.value = d.cost || 0;
+    cost.addEventListener('input', () => { prizeDraft[n].cost = moneyNum(cost.value); renderCalc(); });
+    const val = document.createElement('input');
+    val.type = 'number'; val.min = '0'; val.step = '1'; val.placeholder = '市價';
+    val.value = d.value || 0;
+    val.addEventListener('input', () => { prizeDraft[n].value = moneyNum(val.value); renderCalc(); });
+    w.appendChild(b); w.appendChild(name); w.appendChild(cost); w.appendChild(val);
+    pe.appendChild(w);
+  });
+  renderCalc();
+}
+
+function beginGame(winners){
+  state.cols = clampInt($('#colsInput'), 2, 20);
+  state.rows = clampInt($('#rowsInput'), 1, 20);
+  state.winners = winners;
+  state.order = shuffle(total());
+  state.revealed = [];
+  const readNum = sel => {
+    const v = parseFloat($(sel).value);
+    return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0;
+  };
+  state.price = readNum('#priceInput');
+  state.discX = Math.round(readNum('#discXInput'));
+  state.discPrice = readNum('#discPriceInput');
+  state.freeX = Math.round(readNum('#freeXInput'));
+  state.prizes = {};
+  state.prizeCosts = {};
+  state.prizeValues = {};
+  winners.forEach(n => {
+    const d = prizeDraftOf(n);
+    if(d.name) state.prizes[n] = d.name;
+    state.prizeCosts[n] = moneyNum(d.cost);
+    state.prizeValues[n] = moneyNum(d.value);
+  });
+  state.lastPrize = {
+    on: $('#lastPrizeOn').checked,
+    name: $('#lastPrizeName').value.trim(),
+    cost: moneyNum($('#lastPrizeCost').value),
+    value: moneyNum($('#lastPrizeValue').value)
+  };
+  state.lastPrizeWon = false;
+  state.customScratches = Math.max(1, Math.round(moneyNum($('#customScratchInput').value) || 10));
+  state.targetMode = document.querySelector('input[name=targetMode]:checked')?.value === 'profit' ? 'profit' : 'margin';
+  state.targetMargin = moneyNum($('#targetMarginInput').value);
+  state.targetProfit = moneyNum($('#targetProfitInput').value);
+  state.pin = $('#pinInput').value.trim();
+  state.cardId = Math.random().toString(36).slice(2, 8).toUpperCase();
+  state.paid = 0; state.waived = 0; state.freeWonAt = 0;
+  state.started = true;
+  unlocked = !state.pin;
+  pushLog({ type: 'evt', t: Date.now(),
+    label: `開始新卡 ${state.cols}×${state.rows}＝${total()}刮｜每刮 ${fmt(state.price)} 元｜卡號 ${state.cardId}` });
+  save();
+  showGame();
+}
+
+/* ---------- 遊戲畫面 ---------- */
+function showGame(){
+  $('#setupPanel').hidden = true;
+  $('#waitPanel').hidden = true;
+  const gp = $('#gamePanel');
+  gp.hidden = false;
+  gp.classList.remove('peek');
+  $('#peekBtn').classList.remove('on');
+  $('#peekBtn').textContent = '👁️ 顯示中獎位置';
+  $('#ownerWinners').textContent = '';
+  $('#blankJia').textContent = state.blanks.jia;
+  $('#blankGua').textContent = state.blanks.gua;
+  $('#pinPop').hidden = true;
+  $('#recordPanel').hidden = true;
+  $('#voucherModal').hidden = true;
+  revealedSet = new Set(state.revealed);
+  buildGrid();
+  renderPrizeBoard();
+  applyLock();
+  updateBar();
+}
+
+/* 卡面上的獎項看板（客人看的） */
+function lastPrizeOn(){
+  return !!(state.lastPrize && state.lastPrize.on);
+}
+function renderPrizeBoard(){
+  const pb = $('#prizeBoard');
+  const lastOn = lastPrizeOn();
+  $('#lastPrizeRule').hidden = !lastOn;
+  if(!state.winners.length && !lastOn){ pb.hidden = true; return; }
+  pb.hidden = false;
+  const bits = [];
+  if(state.winners.length){
+    bits.push('🎯 刮中指定號碼有獎：' + state.winners.map(n =>
+      `<span class="pz"><b>${n} 號</b>${state.prizes[n] ? '｜' + escapeHtml(state.prizes[n]) : ''}</span>`
+    ).join(''));
+  }
+  if(lastOn){
+    bits.push(`<span class="pz last"><b>最後賞</b>${state.lastPrize.name ? '｜' + escapeHtml(state.lastPrize.name) : '｜刮完整盤可得'}${state.lastPrizeWon ? '｜已送出' : ''}</span>`);
+  }
+  pb.innerHTML = bits.join('');
+}
+
+/* 台主鎖：有設密碼且未解鎖時，隱藏台主按鈕、鎖住可編輯文字 */
+function applyLock(){
+  const player = state.role === 'player';
+  const hasPin = !!state.pin;
+  $('#lockBtn').hidden = player || !hasPin;
+  $('#ownerTools').hidden = player || (hasPin && !unlocked);
+  $('#lockBtn').textContent = unlocked ? '🔓 鎖定台主' : '🔒 台主';
+  const editable = (!player && (!hasPin || unlocked)) ? 'true' : 'false';
+  $('#blankJia').contentEditable = editable;
+  $('#blankGua').contentEditable = editable;
+  if(player || (hasPin && !unlocked)){
+    $('#gamePanel').classList.remove('peek');
+    $('#peekBtn').classList.remove('on');
+    $('#peekBtn').textContent = '👁️ 顯示中獎位置';
+    $('#ownerWinners').textContent = '';
+  }
+}
+function applyRole(){
+  const player = state.role === 'player';
+  document.body.classList.toggle('player-mode', player);
+  $('#roleAdminBtn').classList.toggle('on', !player);
+  $('#rolePlayerBtn').classList.toggle('on', player);
+  $('#modeHint').textContent = player
+    ? '遊玩者模式：只顯示刮卡畫面'
+    : '管理員可設定獎品、成本與期望值';
+  if(player){
+    $('#setupPanel').hidden = true;
+    if(state.started && state.order.length === total()) showGame();
+    else{
+      $('#gamePanel').hidden = true;
+      $('#waitPanel').hidden = false;
+    }
+  }else if(state.started && state.order.length === total() && $('#gamePanel').hidden && $('#setupPanel').hidden){
+    showGame();
+  }else if(!state.started){
+    showSetup();
+  }
+  applyLock();
+}
+function requestAdmin(){
+  if(!state.pin){
+    state.role = 'admin';
+    unlocked = true;
+    save();
+    applyRole();
+    if(state.started && state.order.length === total()) showGame();
+    else showSetup();
+    return;
+  }
+  pinAction = 'admin';
+  $('#pinTry').value = '';
+  $('#pinPop').hidden = false;
+  $('#pinTry').focus();
+}
+function winnersLabel(){
+  return state.winners.map(n => state.prizes[n] ? `${n}→${state.prizes[n]}` : String(n)).join('、');
+}
+
+function buildGrid(){
+  const g = $('#cardGrid');
+  g.style.gridTemplateColumns = `repeat(${state.cols}, 1fr)`;
+  g.style.setProperty('--cols', state.cols);
+  $('#ruleCount').textContent = total();
+  g.innerHTML = '';
+  state.order.forEach((num, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell'; cell.dataset.i = i;
+    if(state.winners.includes(num)) cell.classList.add('haswin');
+    const s = document.createElement('span');
+    s.className = 'num'; s.textContent = num;
+    cell.appendChild(s);
+    if(revealedSet.has(i)){
+      cell.classList.add('open');
+      if(state.winners.includes(num)) cell.classList.add('win');
+    }else{
+      const c = document.createElement('canvas');
+      c.width = CW; c.height = CH;
+      cell.appendChild(c);
+      drawCoat(c);
+      wireScratch(c, i);
+    }
+    g.appendChild(cell);
+  });
+}
+
+function drawCoat(c){
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(CW / 2, CH / 2, EX, EY, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, 0, CW, CH);
+  g.addColorStop(0, '#cfd2d6');
+  g.addColorStop(.35, '#9ea3a9');
+  g.addColorStop(.55, '#c6c9cd');
+  g.addColorStop(.75, '#8f949a');
+  g.addColorStop(1, '#b9bcc1');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, CW, CH);
+  ctx.globalAlpha = .18;
+  ctx.fillStyle = '#ffffff';
+  ctx.save();
+  ctx.translate(CW / 2, CH / 2);
+  ctx.rotate(-.6);
+  [-70, -20, 40, 90].forEach(x => ctx.fillRect(x, -CH, 14, CH * 2));
+  ctx.restore();
+  ctx.globalAlpha = .12;
+  ctx.fillStyle = '#5f646b';
+  for(let k = 0; k < 150; k++)
+    ctx.fillRect(Math.random() * CW, Math.random() * CH, 2, 2);
+  ctx.globalAlpha = .4;
+  ctx.fillStyle = '#4c5158';
+  ctx.font = '900 34px "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('刮', CW / 2, CH / 2);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(CW / 2, CH / 2, EX - 1, EY - 1, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(90,95,102,.8)';
+  ctx.stroke();
+}
+
+/* ---------- 刮開互動 ---------- */
+function wireScratch(c, i){
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let down = false, lx = 0, ly = 0, since = 0, fl = 0;
+  const pos = e => {
+    const r = c.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH];
+  };
+  const stamp = (x, y) => {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, 30, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  c.addEventListener('pointerdown', e => {
+    if(revealedSet.has(i)) return;
+    e.preventDefault();
+    try{ c.setPointerCapture(e.pointerId); }catch(err){}
+    down = true;
+    [lx, ly] = pos(e);
+    stamp(lx, ly);
+    noiseOn();
+  });
+  c.addEventListener('pointermove', e => {
+    if(!down) return;
+    const [x, y] = pos(e);
+    const d = Math.hypot(x - lx, y - ly);
+    const steps = Math.max(1, Math.round(d / 8));
+    for(let k = 1; k <= steps; k++)
+      stamp(lx + (x - lx) * k / steps, ly + (y - ly) * k / steps);
+    lx = x; ly = y;
+    if(++fl % 3 === 0) shavings(e.clientX, e.clientY);
+    since += steps;
+    if(since > 24){
+      since = 0;
+      if(clearRatio(ctx) > REVEAL_RATIO) doReveal(i);
+    }
+  });
+  const up = () => {
+    if(!down) return;
+    down = false;
+    noiseOff();
+    if(!revealedSet.has(i) && clearRatio(ctx) > REVEAL_RATIO) doReveal(i);
+  };
+  c.addEventListener('pointerup', up);
+  c.addEventListener('pointercancel', up);
+  c.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+function clearRatio(ctx){
+  const d = ctx.getImageData(0, 0, CW, CH).data;
+  let tot = 0, clr = 0;
+  for(let y = 4; y < CH; y += 6){
+    for(let x = 4; x < CW; x += 6){
+      const ex = (x - CW / 2) / EX, ey = (y - CH / 2) / EY;
+      if(ex * ex + ey * ey <= 1){
+        tot++;
+        if(d[(y * CW + x) * 4 + 3] < 40) clr++;
+      }
+    }
+  }
+  return tot ? clr / tot : 0;
+}
+
+function doReveal(i, quiet){
+  if(revealedSet.has(i)) return;
+  revealedSet.add(i);
+  state.revealed = [...revealedSet];
+  const cell = $('#cardGrid').children[i];
+  const num = state.order[i];
+  cell.classList.add('open');
+  const c = cell.querySelector('canvas');
+  if(c){
+    c.style.pointerEvents = 'none';
+    c.style.opacity = '0';
+    setTimeout(() => c.remove(), 400);
+  }
+  const isWin = state.winners.includes(num);
+  if(!quiet){
+    state.paid++;
+    const amt = chargeFor(state.paid);
+    floatMoney(cell, amt);
+    let freeNow = false;
+    if(isWin && state.price > 0 && state.freeX > 0 && !state.freeWonAt && state.paid <= state.freeX){
+      state.freeWonAt = state.paid;
+      state.waived = costOf(state.paid);
+      freeNow = true;
+    }
+    pushLog({ type: 's', t: Date.now(), seq: state.paid, num,
+      amt: state.price > 0 ? amt : 0, win: isWin,
+      prize: state.prizes[num] || '', free: freeNow });
+    if(isWin){
+      cell.classList.add('win');
+      noiseOff();
+      grandWin(cell, num, freeNow ? `🎁 ${state.freeX} 抽內中獎 → 本次免費！` : '');
+    }
+    maybeAwardLastPrize(cell, quiet);
+  }else if(isWin){
+    cell.classList.add('win');
+    maybeAwardLastPrize(cell, true);
+  }else{
+    maybeAwardLastPrize(cell, quiet);
+  }
+  updateBar();
+  save();
+}
+function maybeAwardLastPrize(cell, quiet){
+  if(!lastPrizeOn() || state.lastPrizeWon) return;
+  if(revealedSet.size < total()) return;
+  state.lastPrizeWon = true;
+  pushLog({ type: 'evt', t: Date.now(),
+    label: `🏁 最後賞送出${state.lastPrize.name ? '：' + state.lastPrize.name : ''}` });
+  renderPrizeBoard();
+  if(!quiet){
+    const delay = state.winners.includes(state.order[+cell.dataset.i]) ? 3200 : 200;
+    setTimeout(() => celebrateLastPrize(cell), delay);
+  }
+}
+
+function fmt(n){ return String(Math.round(n * 100) / 100); }
+
+/* 第 n 刮的單價（前 X 刮吃特價） */
+function chargeFor(n){
+  return (state.discX > 0 && n <= state.discX) ? state.discPrice : state.price;
+}
+/* 刮了 n 刮的累計金額（未扣免費） */
+function costOf(n){
+  const d = Math.min(n, state.discX || 0);
+  return d * state.discPrice + Math.max(0, n - (state.discX || 0)) * state.price;
+}
+
+/* 每刮一下浮出 +金額 */
+function floatMoney(cell, amt){
+  if(!(state.price > 0)) return;
+  const r = cell.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'moneyFloat';
+  d.textContent = amt > 0 ? '+' + fmt(amt) + ' 元' : '🆓 免費刮';
+  d.style.left = (r.left + r.width / 2) + 'px';
+  d.style.top = (r.top - 4) + 'px';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1200);
+}
+
+/* 中獎華麗特效：金光閃 + 大橫幅 + 煙火 + 彩帶雨 + 勝利音效 */
+function grandWin(cell, num, freeMsg){
+  showWinOverlay({
+    title: '🎉 恭喜中獎 🎉',
+    num: num + ' 號',
+    prize: state.prizes[num] || '',
+    freeMsg
+  });
+  burstWinFx(cell);
+}
+function celebrateLastPrize(cell){
+  showWinOverlay({
+    title: '🏁 最後賞 🏁',
+    num: '整盤刮完',
+    prize: state.lastPrize.name || '最後賞',
+    freeMsg: '感謝把這一盤刮完！'
+  });
+  burstWinFx(cell);
+}
+function showWinOverlay({ title, num, prize, freeMsg }){
+  const fl = $('#flash');
+  fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  $('#winTitle').textContent = title;
+  $('#winNum').textContent = num;
+  const wp = $('#winPrize');
+  if(prize){ wp.innerHTML = `<small>獲得獎品</small>${escapeHtml(prize)}`; wp.hidden = false; }
+  else wp.hidden = true;
+  const wf = $('#winFree');
+  if(freeMsg){ wf.textContent = freeMsg; wf.hidden = false; }
+  else wf.hidden = true;
+  const ov = $('#winOverlay');
+  ov.hidden = false;
+  ov.classList.remove('in', 'out'); void ov.offsetWidth; ov.classList.add('in');
+  clearTimeout(grandWin.t1); clearTimeout(grandWin.t2);
+  grandWin.t1 = setTimeout(() => ov.classList.add('out'), 2600);
+  grandWin.t2 = setTimeout(() => { ov.hidden = true; ov.classList.remove('in', 'out'); }, 3100);
+}
+function burstWinFx(cell){
+  confettiAt(cell);
+  fireworks();
+  confettiRain();
+  fanfare();
+}
+
+function updateBar(){
+  $('#progress').textContent = `已刮開 ${revealedSet.size}/${total()}`;
+  const won = state.order
+    .map((n, i) => revealedSet.has(i) && state.winners.includes(n) ? n : 0)
+    .filter(Boolean).sort((a, b) => a - b);
+  $('#hitCount').textContent = `已刮中 ${won.length}/${state.winners.length}`;
+  const mb = $('#moneyBar'), pb = $('#promoBar');
+  if(state.price > 0){
+    mb.hidden = false;
+    mb.textContent = `💰 目前金額 ${fmt(Math.max(0, costOf(state.paid) - state.waived))} 元`;
+    const bits = [`每刮 ${fmt(state.price)} 元`];
+    if(state.discX > 0){
+      const left = Math.max(0, state.discX - state.paid);
+      bits.push(`🏷️ 前 ${state.discX} 刮特價 ${fmt(state.discPrice)} 元${left > 0 ? `（剩 ${left} 刮）` : '（已結束）'}`);
+    }
+    if(state.freeX > 0){
+      bits.push(state.freeWonAt
+        ? `🎁 第 ${state.freeWonAt} 刮中獎 → 免費 ${fmt(state.waived)} 元！`
+        : `🎁 ${state.freeX} 抽內中獎免費`);
+    }
+    pb.textContent = bits.join('　');
+    pb.classList.toggle('free', !!state.freeWonAt);
+    pb.hidden = false;
+  }else{
+    mb.hidden = true;
+    pb.hidden = true;
+  }
+  $('#wonList').innerHTML = won.length
+    ? won.map(n => `<span class="chip" data-num="${n}" title="點擊產生中獎憑證">${n}</span>`).join('')
+    : '—';
+}
+
+/* ---------- 提示 / 彩帶 / 音效 ---------- */
+let toastT;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+const fx = $('#fx'), fctx = fx.getContext('2d');
+let parts = [], fxRun = false, spawnBuf = [];
+const FEST = ['#f5c518', '#e5484d', '#ff8a00', '#37b24d', '#4dabf7', '#e64980', '#ffd54a', '#b197fc'];
+function sizeFx(){ fx.width = innerWidth; fx.height = innerHeight; }
+addEventListener('resize', sizeFx); sizeFx();
+function addParts(list){
+  parts.push(...list);
+  if(!fxRun){ fxRun = true; requestAnimationFrame(tickFx); }
+}
+/* 格子噴彩帶 */
+function confettiAt(cell){
+  const r = cell.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, list = [];
+  for(let k = 0; k < 70; k++){
+    const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 6;
+    list.push({
+      type: 'c', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, g: .18,
+      life: 70 + Math.random() * 40, w: 4 + Math.random() * 5, h: 3 + Math.random() * 4,
+      rot: Math.random() * 6.3, vr: (Math.random() - .5) * .4, seed: Math.random() * 7,
+      col: FEST[k % FEST.length]
+    });
+  }
+  addParts(list);
+}
+/* 全螢幕彩帶雨 */
+function confettiRain(){
+  const list = [];
+  for(let k = 0; k < 130; k++){
+    list.push({
+      type: 'c', x: Math.random() * fx.width, y: -20 - Math.random() * 120,
+      vx: (Math.random() - .5) * 1.6, vy: 1.5 + Math.random() * 2.5, g: .02,
+      life: 210 + Math.random() * 90, w: 5 + Math.random() * 6, h: 4 + Math.random() * 4,
+      rot: Math.random() * 6.3, vr: (Math.random() - .5) * .35, seed: Math.random() * 7,
+      col: FEST[k % FEST.length]
+    });
+  }
+  addParts(list);
+}
+/* 刮屑：刮的時候噴出銀灰色小碎屑 */
+const SILVER = ['#b7bbc0', '#a6aab0', '#d0d3d7', '#8f9398'];
+function shavings(x, y){
+  const list = [];
+  for(let k = 0; k < 2; k++){
+    list.push({
+      type: 'c', x: x + (Math.random() - .5) * 10, y: y + (Math.random() - .5) * 10,
+      vx: (Math.random() - .5) * 1.8, vy: .4 + Math.random() * 1.6, g: .25,
+      life: 24 + Math.random() * 16, w: 2 + Math.random() * 3, h: 1.5 + Math.random() * 2,
+      rot: Math.random() * 6.3, vr: (Math.random() - .5) * .6, seed: Math.random() * 7,
+      col: SILVER[Math.floor(Math.random() * SILVER.length)]
+    });
+  }
+  addParts(list);
+}
+/* 連發煙火 */
+function fireworks(){
+  for(let k = 0; k < 6; k++){
+    setTimeout(() => {
+      addParts([{
+        type: 'r', x: fx.width * (.12 + .76 * Math.random()), y: fx.height + 10,
+        vx: (Math.random() - .5) * 1.4, vy: -(9 + Math.random() * 3.5),
+        ty: fx.height * (.18 + .3 * Math.random()), life: 140, seed: 0,
+        col: FEST[Math.floor(Math.random() * FEST.length)]
+      }]);
+    }, k * 240);
+  }
+}
+function sparkBurst(x, y){
+  for(let k = 0; k < 54; k++){
+    const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 5.5;
+    spawnBuf.push({
+      type: 's', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      r: 1.5 + Math.random() * 1.8, life: 55 + Math.random() * 40, seed: Math.random() * 7,
+      col: FEST[Math.floor(Math.random() * FEST.length)]
+    });
+  }
+}
+function tickFx(){
+  fctx.clearRect(0, 0, fx.width, fx.height);
+  const next = [];
+  spawnBuf = [];
+  for(const p of parts){
+    p.life--;
+    if(p.life <= 0) continue;
+    if(p.type === 'r'){            // 沖天炮：上升、留尾、抵達高度就爆
+      p.x += p.vx; p.y += p.vy; p.vy += .03;
+      fctx.globalAlpha = .95; fctx.fillStyle = p.col;
+      fctx.beginPath(); fctx.arc(p.x, p.y, 3, 0, 7); fctx.fill();
+      fctx.globalAlpha = .35;
+      fctx.beginPath(); fctx.arc(p.x - p.vx * 2.5, p.y - p.vy * 2.5, 2, 0, 7); fctx.fill();
+      if(p.y <= p.ty || p.vy >= -1){ sparkBurst(p.x, p.y); continue; }
+      next.push(p);
+    }else if(p.type === 's'){      // 火花：閃爍、拖曳減速
+      p.vx *= .985; p.vy = p.vy * .985 + .055; p.x += p.vx; p.y += p.vy;
+      const tw = .55 + .45 * Math.sin(p.life * .6 + p.seed);
+      fctx.globalAlpha = Math.min(1, p.life / 25) * tw;
+      fctx.fillStyle = p.col;
+      fctx.beginPath(); fctx.arc(p.x, p.y, p.r, 0, 7); fctx.fill();
+      next.push(p);
+    }else{                         // 彩帶：飄落、左右搖擺
+      p.vy += p.g; p.x += p.vx + Math.sin(p.life * .05 + p.seed) * .6; p.y += p.vy; p.rot += p.vr;
+      if(p.y > fx.height + 24) continue;
+      fctx.save();
+      fctx.translate(p.x, p.y); fctx.rotate(p.rot);
+      fctx.globalAlpha = Math.min(1, p.life / 30);
+      fctx.fillStyle = p.col;
+      fctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      fctx.restore();
+      next.push(p);
+    }
+  }
+  fctx.globalAlpha = 1;
+  parts = next.concat(spawnBuf);
+  if(parts.length) requestAnimationFrame(tickFx);
+  else { fxRun = false; fctx.clearRect(0, 0, fx.width, fx.height); }
+}
+
+let AC = null, noise = null, ngain = null;
+function ac(){
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC && AC.state === 'suspended') AC.resume();
+  }catch(e){}
+  return AC;
+}
+function noiseOn(){
+  if(state.muted || noise) return;
+  const a = ac(); if(!a) return;
+  try{
+    const len = a.sampleRate * .5;
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const ch = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    noise = a.createBufferSource();
+    noise.buffer = buf; noise.loop = true;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = .8;
+    ngain = a.createGain(); ngain.gain.value = .05;
+    noise.connect(bp); bp.connect(ngain); ngain.connect(a.destination);
+    noise.start();
+  }catch(e){ noise = null; }
+}
+function noiseOff(){
+  if(!noise) return;
+  try{
+    const n = noise, g = ngain;
+    noise = null; ngain = null;
+    g.gain.setTargetAtTime(0, AC.currentTime, .04);
+    setTimeout(() => { try{ n.stop(); }catch(e){} }, 220);
+  }catch(e){ noise = null; ngain = null; }
+}
+/* 中獎勝利音效：上行琶音 → 勝利和弦 → 高音亮片 */
+function fanfare(){
+  if(state.muted) return;
+  const a = ac(); if(!a) return;
+  try{
+    const t0 = a.currentTime;
+    const master = a.createGain();
+    master.gain.value = .9;
+    master.connect(a.destination);
+    [392, 494, 587, 784].forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      const t = t0 + i * .085;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.16, t + .02);
+      g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + .32);
+    });
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => {
+      const o = a.createOscillator(), g = a.createGain();
+      const lp = a.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 2200;
+      o.type = 'sawtooth'; o.frequency.value = f;
+      const t = t0 + .36;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.09, t + .03);
+      g.gain.setValueAtTime(.09, t + .5);
+      g.gain.exponentialRampToValueAtTime(.001, t + 1.1);
+      o.connect(lp); lp.connect(g); g.connect(master);
+      o.start(t); o.stop(t + 1.15);
+    });
+    [1568, 2093, 2637].forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t = t0 + .5 + i * .14;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.07, t + .015);
+      g.gain.exponentialRampToValueAtTime(.001, t + .35);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + .4);
+    });
+  }catch(e){}
+}
+
+/* ---------- 二段式確認按鈕（避免誤觸） ---------- */
+function arm(btn, fn, txt){
+  btn.addEventListener('click', () => {
+    if(btn.dataset.armed){
+      clearTimeout(+btn.dataset.t);
+      delete btn.dataset.armed;
+      btn.textContent = btn.dataset.orig;
+      btn.classList.remove('armed');
+      fn();
+    }else{
+      btn.dataset.orig = btn.textContent;
+      btn.dataset.armed = '1';
+      btn.textContent = txt || '再按一次確認';
+      btn.classList.add('armed');
+      btn.dataset.t = setTimeout(() => {
+        delete btn.dataset.armed;
+        btn.textContent = btn.dataset.orig;
+        btn.classList.remove('armed');
+      }, 4000);
+    }
+  });
+}
+
+/* ---------- 靜態按鈕綁定（只綁一次） ---------- */
+$('#randPick').addEventListener('click', () => {
+  const n = document.querySelectorAll('#pickerGrid .pick').length;
+  let cnt = Math.round(+$('#randCount').value) || 0;
+  cnt = Math.max(1, Math.min(n, cnt));
+  const picks = new Set(shuffle(n).slice(0, cnt));
+  document.querySelectorAll('#pickerGrid .pick').forEach(b => {
+    b.classList.toggle('sel', picks.has(+b.textContent));
+  });
+  syncPicked();
+});
+['#colsInput', '#rowsInput'].forEach(sel => {
+  $(sel).addEventListener('change', () => rebuildPicker(new Set(pickedNums())));
+});
+document.querySelectorAll('button.preset').forEach(b => {
+  b.addEventListener('click', () => {
+    $('#colsInput').value = b.dataset.c;
+    $('#rowsInput').value = b.dataset.r;
+    rebuildPicker(new Set(pickedNums()));
+  });
+});
+$('#clearPick').addEventListener('click', () => {
+  document.querySelectorAll('#pickerGrid .pick.sel').forEach(b => b.classList.remove('sel'));
+  syncPicked();
+});
+$('#startBtn').addEventListener('click', function(){
+  const w = pickedNums();
+  if(!w.length && !this.dataset.armed){
+    this.dataset.orig = this.textContent;
+    this.dataset.armed = '1';
+    this.textContent = '未選中獎號碼，再按一次確定開始';
+    this.classList.add('armed');
+    this.dataset.t = setTimeout(() => {
+      delete this.dataset.armed;
+      this.textContent = this.dataset.orig;
+      this.classList.remove('armed');
+    }, 4000);
+    return;
+  }
+  clearTimeout(+this.dataset.t);
+  delete this.dataset.armed;
+  if(this.dataset.orig) this.textContent = this.dataset.orig;
+  this.classList.remove('armed');
+  beginGame(w);
+});
+
+$('#peekBtn').addEventListener('click', function(){
+  const on = $('#gamePanel').classList.toggle('peek');
+  this.classList.toggle('on', on);
+  this.textContent = on ? '🙈 隱藏中獎位置' : '👁️ 顯示中獎位置';
+  $('#ownerWinners').textContent = on
+    ? '中獎號碼：' + (winnersLabel() || '（無）')
+    : '';
+});
+$('#muteBtn').addEventListener('click', function(){
+  state.muted = !state.muted;
+  this.textContent = state.muted ? '🔇' : '🔊';
+  if(state.muted) noiseOff();
+  save();
+});
+arm($('#reshuffleBtn'), () => {
+  state.order = shuffle(total());
+  state.revealed = [];
+  state.paid = 0; state.waived = 0; state.freeWonAt = 0;
+  state.lastPrizeWon = false;
+  state.cardId = Math.random().toString(36).slice(2, 8).toUpperCase();
+  pushLog({ type: 'evt', t: Date.now(), label: `重新洗牌，開新卡（卡號 ${state.cardId}）` });
+  save();
+  showGame();
+  toast('🔄 已重新洗牌，開始新的一卡！');
+}, '確定重洗？進度會清空');
+arm($('#revealAllBtn'), () => {
+  pushLog({ type: 'evt', t: Date.now(), label: '台主使用「全部刮開」' });
+  for(let i = 0; i < total(); i++) doReveal(i, true);
+  toast('🪄 已全部刮開');
+}, '確定全部刮開？');
+arm($('#backBtn'), () => {
+  state.started = false;
+  save();
+  showSetup();
+}, '確定回到設定？');
+
+/* ---------- 台主鎖 ---------- */
+$('#lockBtn').addEventListener('click', () => {
+  if(unlocked){
+    unlocked = false;
+    applyLock();
+    toast('🔒 已鎖定台主功能');
+  }else{
+    $('#pinTry').value = '';
+    $('#pinPop').hidden = false;
+    $('#pinTry').focus();
+  }
+});
+$('#pinOk').addEventListener('click', () => {
+  if($('#pinTry').value === state.pin){
+    $('#pinPop').hidden = true;
+    unlocked = true;
+    if(pinAction === 'admin'){
+      state.role = 'admin';
+      save();
+      applyRole();
+      if(state.started && state.order.length === total()) showGame();
+      else showSetup();
+      toast('🛠️ 已切換到管理員模式');
+    }else{
+      applyLock();
+      toast('🔓 台主功能已解鎖');
+    }
+    pinAction = 'unlock';
+  }else{
+    const p = $('#pinPop');
+    p.classList.remove('bad'); void p.offsetWidth; p.classList.add('bad');
+    $('#pinTry').value = '';
+    $('#pinTry').focus();
+  }
+});
+$('#pinCancel').addEventListener('click', () => { $('#pinPop').hidden = true; });
+$('#pinTry').addEventListener('keydown', e => { if(e.key === 'Enter') $('#pinOk').click(); });
+
+/* ---------- 刮開紀錄 ---------- */
+function renderLog(){
+  const L = $('#logList');
+  if(!state.log.length){
+    L.innerHTML = '<div class="logRow evt">尚無紀錄</div>';
+    return;
+  }
+  L.innerHTML = [...state.log].reverse().map(e => {
+    const tm = new Date(e.t).toLocaleTimeString('zh-TW', { hour12: false });
+    if(e.type === 'evt')
+      return `<div class="logRow evt"><span class="lt">${tm}</span>${escapeHtml(e.label)}</div>`;
+    return `<div class="logRow"><span class="lt">${tm}</span>第 ${e.seq} 刮｜出 <b>${e.num}</b> 號`
+      + (e.amt > 0 ? `｜+${fmt(e.amt)} 元` : '')
+      + (e.win ? `｜<span class="win">🏆 中獎${e.prize ? '：' + escapeHtml(e.prize) : ''}</span>` : '')
+      + (e.free ? `｜<span class="win">🎁 觸發免費</span>` : '')
+      + '</div>';
+  }).join('');
+}
+$('#recordBtn').addEventListener('click', () => { renderLog(); $('#recordPanel').hidden = false; });
+$('#logClose').addEventListener('click', () => { $('#recordPanel').hidden = true; });
+$('#logCopy').addEventListener('click', async () => {
+  const lines = state.log.map(e => {
+    const tm = new Date(e.t).toLocaleTimeString('zh-TW', { hour12: false });
+    if(e.type === 'evt') return `${tm} ${e.label}`;
+    return `${tm} 第${e.seq}刮 出${e.num}號`
+      + (e.amt > 0 ? ` +${fmt(e.amt)}元` : '')
+      + (e.win ? ` 🏆中獎${e.prize ? '(' + e.prize + ')' : ''}` : '')
+      + (e.free ? ' 🎁免費' : '');
+  });
+  const txt = '📋 刮刮樂刮開紀錄\n' + lines.join('\n');
+  try{
+    await navigator.clipboard.writeText(txt);
+    toast('📄 紀錄已複製');
+  }catch(err){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('📄 紀錄已複製');
+    }catch(err2){ toast('複製失敗，請手動截圖'); }
+  }
+});
+arm($('#logClear'), () => {
+  state.log = [];
+  save();
+  renderLog();
+}, '確定清除全部紀錄？');
+
+/* ---------- 中獎憑證 ---------- */
+$('#wonList').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if(chip) openVoucher(+chip.dataset.num);
+});
+function openVoucher(num){
+  const entry = [...state.log].reverse().find(x => x.type === 's' && x.num === num && x.win);
+  const t = entry ? new Date(entry.t) : new Date();
+  $('#ticketBody').innerHTML = `
+    <h3>🎫 中獎憑證</h3>
+    <div class="tnum">${num} 號</div>
+    <div class="tprize">${state.prizes[num] ? escapeHtml(state.prizes[num]) : '恭喜中獎'}</div>
+    <div class="tmeta">
+      卡號：${escapeHtml(state.cardId || '—')}｜版面：${total()} 刮<br>
+      ${entry ? `第 ${entry.seq} 刮刮出` : '台主開出'}｜${t.toLocaleString('zh-TW', { hour12: false })}
+    </div>
+    <div class="tnote">📸 請截圖保存此憑證，向台主兌換獎品</div>`;
+  $('#voucherModal').hidden = false;
+}
+$('#voucherClose').addEventListener('click', () => { $('#voucherModal').hidden = true; });
+['#recordPanel', '#voucherModal'].forEach(sel => {
+  $(sel).addEventListener('click', e => { if(e.target === $(sel)) $(sel).hidden = true; });
+});
+
+/* 「夾出＿件，贈送＿刮」可直接點擊修改 */
+[['#blankJia', 'jia'], ['#blankGua', 'gua']].forEach(([sel, key]) => {
+  const el = $(sel);
+  el.addEventListener('input', () => {
+    state.blanks[key] = el.textContent.trim().slice(0, 4);
+    save();
+  });
+  el.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); el.blur(); }
+  });
+});
+
+/* ---------- 期望值 / 訂價 ---------- */
+function firstWinProbs(N, K){
+  const p = Array(N + 1).fill(0);
+  if(K <= 0 || N <= 0) return p;
+  for(let t = 1; t <= N - K + 1; t++){
+    let x = 1;
+    for(let i = 0; i < t - 1; i++) x *= (N - K - i) / (N - i);
+    x *= K / (N - t + 1);
+    p[t] = x;
+  }
+  return p;
+}
+function cfgCostOf(n, cfg){
+  const d = Math.min(n, cfg.discX || 0);
+  return d * cfg.discPrice + Math.max(0, n - (cfg.discX || 0)) * cfg.price;
+}
+function expectedPay(m, cfg, pT){
+  m = Math.max(0, Math.min(cfg.N, Math.round(m)));
+  if(!(cfg.price > 0) || !(cfg.freeX > 0) || !cfg.K) return cfgCostOf(m, cfg);
+  let ev = 0, pHit = 0;
+  for(let t = 1; t <= m; t++){
+    const pt = pT[t] || 0;
+    pHit += pt;
+    ev += pt * ((t <= cfg.freeX) ? (cfgCostOf(m, cfg) - cfgCostOf(t, cfg)) : cfgCostOf(m, cfg));
+  }
+  ev += Math.max(0, 1 - pHit) * cfgCostOf(m, cfg);
+  return ev;
+}
+function expectedPayUntilFirst(cfg, pT){
+  if(!cfg.K) return 0;
+  let ev = 0;
+  for(let t = 1; t <= cfg.N; t++){
+    const pt = pT[t] || 0;
+    if(!pt) continue;
+    const paid = (cfg.price > 0 && cfg.freeX > 0 && t <= cfg.freeX) ? 0 : cfgCostOf(t, cfg);
+    ev += pt * paid;
+  }
+  return ev;
+}
+function readCalcCfg(){
+  const N = setupTotal();
+  const winners = pickedNums();
+  const prizes = winners.map(n => {
+    const d = prizeDraftOf(n);
+    return { n, name: d.name || '', cost: moneyNum(d.cost), value: moneyNum(d.value) };
+  });
+  return {
+    N,
+    K: winners.length,
+    price: moneyNum($('#priceInput').value),
+    discX: Math.round(moneyNum($('#discXInput').value)),
+    discPrice: moneyNum($('#discPriceInput').value),
+    freeX: Math.round(moneyNum($('#freeXInput').value)),
+    prizes,
+    lastOn: $('#lastPrizeOn').checked,
+    lastName: $('#lastPrizeName').value.trim(),
+    lastCost: moneyNum($('#lastPrizeCost').value),
+    lastValue: moneyNum($('#lastPrizeValue').value),
+    custom: Math.max(1, Math.min(N, Math.round(moneyNum($('#customScratchInput').value) || 1))),
+    targetMode: document.querySelector('input[name=targetMode]:checked')?.value === 'profit' ? 'profit' : 'margin',
+    targetMargin: moneyNum($('#targetMarginInput').value),
+    targetProfit: moneyNum($('#targetProfitInput').value)
+  };
+}
+function sumField(list, key){ return list.reduce((s, x) => s + moneyNum(x[key]), 0); }
+function fmtMoney(n){
+  const v = Math.round(n * 100) / 100;
+  return (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));
+}
+function signedMoney(n){
+  const v = Math.round(n * 100) / 100;
+  return (v > 0 ? '+' : '') + fmtMoney(v);
+}
+function scenarioRow(name, pay, playerGain, ownerCost){
+  const playerNet = playerGain - pay;
+  const ownerNet = pay - ownerCost;
+  return `<tr>
+    <td data-label="情境">${name}</td>
+    <td data-label="期望花費">${fmtMoney(pay)}</td>
+    <td data-label="玩家拿回市價">${fmtMoney(playerGain)}</td>
+    <td data-label="玩家賺賠">${signedMoney(playerNet)}</td>
+    <td data-label="台主付出成本">${fmtMoney(ownerCost)}</td>
+    <td data-label="台主留下">${signedMoney(ownerNet)}</td>
+  </tr>`;
+}
+function suggestPrice(cfg, pT, totalCost){
+  const at = p => expectedPay(cfg.N, Object.assign({}, cfg, { price: p }), pT);
+  const r0 = at(0), r1 = at(1);
+  const beta = r1 - r0;
+  if(!(beta > 1e-9)) return { ok: false, reason: '目前特價或免費規則讓滿卡收入幾乎不隨每刮金額變動，請先調整活動再建議售價。' };
+  let need = 0;
+  if(cfg.targetMode === 'profit') need = totalCost + cfg.targetProfit;
+  else{
+    const m = cfg.targetMargin / 100;
+    if(m >= 0.95) return { ok: false, reason: '目標利潤率請低於 95%。' };
+    need = m <= 0 ? totalCost : totalCost / (1 - m);
+  }
+  const price = Math.max(0, (need - r0) / beta);
+  return { ok: true, price: Math.round(price * 100) / 100, need };
+}
+function renderCalc(){
+  if(!$('#calcPanel')) return;
+  const cfg = readCalcCfg();
+  $('#customScratchInput').max = cfg.N;
+  const pT = firstWinProbs(cfg.N, cfg.K);
+  const prizeCost = sumField(cfg.prizes, 'cost');
+  const prizeValue = sumField(cfg.prizes, 'value');
+  const lastCost = cfg.lastOn ? cfg.lastCost : 0;
+  const lastValue = cfg.lastOn ? cfg.lastValue : 0;
+  const totalCost = prizeCost + lastCost;
+  const totalValue = prizeValue + lastValue;
+  const fullPay = expectedPay(cfg.N, cfg, pT);
+  const fullProfit = fullPay - totalCost;
+  const fullMargin = fullPay > 0 ? fullProfit / fullPay * 100 : 0;
+  const eT = cfg.K ? (cfg.N + 1) / (cfg.K + 1) : 0;
+  const pWin = cfg.N ? cfg.K / cfg.N * 100 : 0;
+  const miss = cfg.prizes.filter(p => !(p.cost > 0) || !(p.value > 0)).length
+    + (cfg.lastOn && (!(cfg.lastCost > 0) || !(cfg.lastValue > 0)) ? 1 : 0);
+
+  $('#calcStats').innerHTML = `
+    <div class="stat"><span>中獎機率</span><b>${fmtMoney(pWin)}%</b></div>
+    <div class="stat"><span>平均幾刮中第一個</span><b>${cfg.K ? fmtMoney(eT) : '—'}</b></div>
+    <div class="stat"><span>獎品總成本</span><b>${fmtMoney(prizeCost)}</b></div>
+    <div class="stat"><span>獎品總市價</span><b>${fmtMoney(prizeValue)}</b></div>
+    <div class="stat ${fullProfit >= 0 ? 'good' : 'bad'}"><span>售完預估利潤</span><b>${signedMoney(fullProfit)}</b></div>
+    <div class="stat ${fullMargin >= 0 ? 'good' : 'bad'}"><span>售完利潤率</span><b>${fmtMoney(fullMargin)}%</b></div>
+  `;
+
+  $('#soldoutBox').innerHTML = cfg.lastOn
+    ? `<h3>🏁 最後賞已啟用，以整盤售完估算</h3>
+       <p>滿卡期望收入 ${fmtMoney(fullPay)} 元　−　獎品成本 ${fmtMoney(prizeCost)} 元　−　最後賞成本 ${fmtMoney(lastCost)} 元　＝　利潤 ${signedMoney(fullProfit)} 元。最後賞用來吸引把整盤刮完，所以這組數字比較能代表「一定會賣完」時的結果。</p>`
+    : `<h3>尚未啟用最後賞</h3>
+       <p>若整盤售完：期望收入 ${fmtMoney(fullPay)} 元，獎品成本 ${fmtMoney(prizeCost)} 元，利潤 ${signedMoney(fullProfit)} 元。若客人常常中途停手，實際送出的獎會比較少，但收入也會比較少。</p>`;
+
+  const avgCost = cfg.K ? prizeCost / cfg.K : 0;
+  const avgValue = cfg.K ? prizeValue / cfg.K : 0;
+  const firstPay = expectedPayUntilFirst(cfg, pT);
+  const pLastOnFirst = (cfg.K === 1) ? (pT[cfg.N] || 0) : 0;
+  const firstGain = avgValue + (cfg.lastOn ? pLastOnFirst * lastValue : 0);
+  const firstOwnerCost = avgCost + (cfg.lastOn ? pLastOnFirst * lastCost : 0);
+  const customM = cfg.custom;
+  const customPay = expectedPay(customM, cfg, pT);
+  const customGain = (customM / cfg.N) * prizeValue + (cfg.lastOn && customM >= cfg.N ? lastValue : 0);
+  const customCost = (customM / cfg.N) * prizeCost + (cfg.lastOn && customM >= cfg.N ? lastCost : 0);
+
+  $('#evTable').innerHTML = `
+    <thead><tr>
+      <th>情境</th><th>期望花費</th><th>玩家拿回市價</th><th>玩家賺賠</th><th>台主付出成本</th><th>台主留下</th>
+    </tr></thead>
+    <tbody>
+      ${scenarioRow('刮完整張', fullPay, totalValue, totalCost)}
+      ${scenarioRow('中第一個獎就停', firstPay, firstGain, firstOwnerCost)}
+      ${scenarioRow(`自訂刮 ${customM} 下就停`, customPay, customGain, customCost)}
+    </tbody>`;
+
+  const sug = suggestPrice(cfg, pT, totalCost);
+  const warn = $('#calcWarn');
+  if(!cfg.K && !cfg.lastOn){
+    $('#suggestOut').textContent = '建議每刮 — 元';
+    warn.hidden = false;
+    warn.textContent = '請先選擇中獎號碼，或啟用最後賞，才能估算成本與售價。';
+  }else if(!sug.ok){
+    $('#suggestOut').textContent = '建議每刮 — 元';
+    warn.hidden = false;
+    warn.textContent = sug.reason;
+  }else{
+    $('#suggestOut').textContent = `建議每刮 ${fmtMoney(sug.price)} 元`;
+    const bits = [];
+    if(miss) bits.push(`還有 ${miss} 個獎尚未填完整成本或市價，目前以 0 計算。`);
+    if(cfg.discX > 0) bits.push('建議價是在保留目前特價設定下算出的一般每刮金額。');
+    if(cfg.freeX > 0) bits.push('已把「抽內中獎免費」造成的期望退款算進去。');
+    warn.hidden = !bits.length;
+    warn.textContent = bits.join(' ');
+  }
+  renderCalc.suggested = sug.ok ? sug.price : null;
+}
+function persistCalcPrefs(){
+  state.lastPrize = {
+    on: $('#lastPrizeOn').checked,
+    name: $('#lastPrizeName').value.trim(),
+    cost: moneyNum($('#lastPrizeCost').value),
+    value: moneyNum($('#lastPrizeValue').value)
+  };
+  state.customScratches = Math.max(1, Math.round(moneyNum($('#customScratchInput').value) || 10));
+  state.targetMode = document.querySelector('input[name=targetMode]:checked')?.value === 'profit' ? 'profit' : 'margin';
+  state.targetMargin = moneyNum($('#targetMarginInput').value);
+  state.targetProfit = moneyNum($('#targetProfitInput').value);
+  save();
+}
+
+$('#roleAdminBtn').addEventListener('click', () => {
+  if(state.role === 'admin') return;
+  requestAdmin();
+});
+$('#pinInput').addEventListener('input', () => {
+  state.pin = $('#pinInput').value.trim();
+  save();
+});
+$('#rolePlayerBtn').addEventListener('click', () => {
+  if(!$('#setupPanel').hidden) state.pin = $('#pinInput').value.trim();
+  state.role = 'player';
+  unlocked = !state.pin;
+  save();
+  applyRole();
+  toast('🎮 已切換到遊玩者模式');
+});
+$('#applyPriceBtn').addEventListener('click', () => {
+  if(renderCalc.suggested == null){ toast('目前無法建議售價'); return; }
+  $('#priceInput').value = renderCalc.suggested;
+  persistCalcPrefs();
+  renderCalc();
+  toast('已套用建議每刮金額');
+});
+[
+  '#priceInput', '#discXInput', '#discPriceInput', '#freeXInput',
+  '#lastPrizeOn', '#lastPrizeName', '#lastPrizeCost', '#lastPrizeValue',
+  '#customScratchInput', '#targetMarginInput', '#targetProfitInput'
+].forEach(sel => {
+  $(sel).addEventListener('input', () => { persistCalcPrefs(); renderCalc(); });
+  $(sel).addEventListener('change', () => { persistCalcPrefs(); renderCalc(); });
+});
+document.querySelectorAll('input[name=targetMode]').forEach(r => {
+  r.addEventListener('change', () => { persistCalcPrefs(); renderCalc(); });
+});
+['#colsInput', '#rowsInput'].forEach(sel => {
+  $(sel).addEventListener('change', () => renderCalc());
+});
+
+/* ---------- 啟動 ---------- */
+load();
+unlocked = !state.pin;               // 重新載入一律回到上鎖狀態
+$('#muteBtn').textContent = state.muted ? '🔇' : '🔊';
+if(state.role === 'player') applyRole();
+else if(state.started && state.order.length === total()) showGame();
+else showSetup();
+applyRole();
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('離線功能啟用失敗', err));
+  });
+}
+</script>
+</body>
+</html>
